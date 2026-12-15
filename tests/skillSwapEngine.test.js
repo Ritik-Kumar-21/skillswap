@@ -544,11 +544,17 @@ test("Upgrade: Guest access, student registration, duplicate roll rejection, pro
   const storage = createMemoryStorage();
   let state = loadState(storage, BASE_NOW);
 
-  // 1. Starts in Guest Mode without sign-in wall and configured roll number is active
-  assert.equal(state.isGuest, true);
-  assert.equal(state.activeMemberId, null);
+  // 1. Starts with Ananya Verma (10 credits, no sign-in wall) and supports switching to Guest Mode
+  assert.equal(state.isGuest, false);
+  assert.equal(state.activeMemberId, "m-ananya");
+  assert.equal(getMemberWalletSummary(state, "m-ananya").balance, 10);
   assert.equal(INSTITUTION_ROLL_NUMBER, "2601030001");
   assert.equal(resolveDisplayRollNumber(null, true), "2601030001");
+
+  const guestStart = enterGuestMode(state);
+  assert.equal(guestStart.ok, true);
+  assert.equal(guestStart.state.isGuest, true);
+  assert.equal(guestStart.state.activeMemberId, null);
 
   // 2. Create a new student profile with 10 starting credits
   const reg = createStudentProfile(state, {

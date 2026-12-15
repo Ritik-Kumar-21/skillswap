@@ -466,8 +466,8 @@ export function createInitialState(nowMs = Date.now()) {
 
   return {
     version: 1,
-    isGuest: true,
-    activeMemberId: null,
+    isGuest: false,
+    activeMemberId: "m-ananya",
     counters: {
       booking: 1003,
       transaction: 1003,

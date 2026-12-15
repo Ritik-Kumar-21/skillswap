@@ -418,7 +418,7 @@ export default function App() {
             onClick={handleResetDemo}
           >
             <RotateCcw size={13} />
-            Reset Sample Data
+            Reset Demo Data
           </button>
         </div>
       </aside>

@@ -157,8 +157,9 @@ export default function WalletView({
           <span>
             <strong>Ledger Reconciliation Verified:</strong>{" "}
             <span className="mono tabular">
-              {wallet.startingCredits} (starting) {netSign}
-              {wallet.netLedgerSum} (ledger sum) = {wallet.balance} credits
+              {wallet.startingCredits} (starting) +{" "}
+              {wallet.totalEarned + wallet.totalRefunded} (credits) -{" "}
+              {wallet.totalSpent} (debits) = {wallet.balance} credits
             </span>
           </span>
         </div>
