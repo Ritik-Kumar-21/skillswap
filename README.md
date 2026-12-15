@@ -50,7 +50,6 @@ SkillSwap is a peer-to-peer student skill exchange web application built with Re
 ### Optional Enhancements Implemented
 - **CSV Ledger Export**: Exports active student's ledger (`Transaction ID`, `Date`, `Type`, `Amount`, `Skill`, `Booking ID`, `Running Balance`, `Note`) from Wallet.
 - **Top Mentors Leaderboard**: Live ranking on Overview by completed mentoring sessions and rating.
-- **Dark Mode Toggle**: Remembered in `localStorage` (`skillswap_theme_v1`) and initialized from `prefers-color-scheme`.
 - **Upcoming Calendar / Agenda View**: Day-grouped view of upcoming learning and teaching sessions inside My Sessions.
 - **Skill Recommendations**: Suggests open offers matching booked categories and student learning interests.
 

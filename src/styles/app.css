@@ -48,53 +48,6 @@
   --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
 }
 
-[data-theme="dark"] {
-  --bg: #0b1120;
-  --surface: #111827;
-  --surface-subtle: #1e293b;
-  --border: #334155;
-  --border-strong: #475569;
-  --text: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
-  --primary-soft: rgba(59, 130, 246, 0.16);
-  --primary-border: rgba(96, 165, 250, 0.45);
-  --primary-ink: #93c5fd;
-  --success: #047857;
-  --success-hover: #065f46;
-  --success-soft: rgba(16, 185, 129, 0.15);
-  --success-border: rgba(52, 211, 153, 0.35);
-  --success-text: #6ee7b7;
-  --warning: #fbbf24;
-  --warning-soft: rgba(245, 158, 11, 0.15);
-  --warning-border: rgba(251, 191, 36, 0.35);
-  --warning-text: #fde68a;
-  --danger: #dc2626;
-  --danger-hover: #b91c1c;
-  --danger-soft: rgba(239, 68, 68, 0.16);
-  --danger-border: rgba(248, 113, 113, 0.38);
-  --danger-text: #fca5a5;
-  --info-text: #93c5fd;
-  --table-head-bg: #162032;
-  --footer-bg: #0f172a;
-  --card-active-bg: #172554;
-  --card-highlight-bg: #162238;
-  --card-muted-bg: #0f172a;
-  --slot-unavailable-bg: #0f172a;
-  --roll-bg: #1e293b;
-  --roll-text: #f8fafc;
-  --avatar-bg: #1e3a8a;
-  --avatar-text: #dbeafe;
-  --badge-active-bg: #1e3a8a;
-  --tab-active-bg: #2563eb;
-  --tab-active-text: #ffffff;
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
-  --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.65);
-}
-
 .sr-only {
   position: absolute;
   width: 1px;
@@ -468,24 +421,6 @@ textarea {
   padding: 8px;
   color: var(--text);
   cursor: pointer;
-}
-
-.theme-toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-}
-
-.theme-toggle-btn:hover {
-  background: var(--surface-subtle);
 }
 
 .topbar-title {
