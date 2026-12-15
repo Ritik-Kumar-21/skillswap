@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   Calendar,
@@ -42,6 +42,10 @@ export default function MentorDeskView({
   );
   const [pendingSlots, setPendingSlots] = useState([]);
   const [formError, setFormError] = useState("");
+
+  useEffect(() => {
+    setFormError("");
+  }, [activeMember.id]);
 
   const mentorBookings = useMemo(
     () => getMentorBookings(state, activeMember.id),
@@ -281,11 +285,12 @@ export default function MentorDeskView({
                 </label>
               </div>
 
-              <div style={{ display: "flex", gap: "8px" }}>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 <input
                   id="slot-datetime-input"
                   type="datetime-local"
                   className="input"
+                  style={{ flex: "1 1 190px", minWidth: 0 }}
                   value={slotInput}
                   onChange={(e) => setSlotInput(e.target.value)}
                 />

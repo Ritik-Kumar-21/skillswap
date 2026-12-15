@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Calendar,
   CheckCircle2,
@@ -26,6 +26,10 @@ export default function MySessionsView({
   const [statusFilter, setStatusFilter] = useState("All");
   const [confirmCancelId, setConfirmCancelId] = useState(null);
   const [draftRatings, setDraftRatings] = useState({});
+
+  useEffect(() => {
+    setConfirmCancelId(null);
+  }, [activeMember.id]);
 
   const allBookings = useMemo(
     () => getLearnerBookings(state, activeMember.id),

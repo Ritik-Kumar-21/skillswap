@@ -1321,7 +1321,30 @@ textarea {
   .member-switcher-label {
     display: none;
   }
+  .topbar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .topbar-controls {
+    gap: 8px;
+  }
+  .member-select {
+    max-width: 148px;
+    padding: 6px 8px;
+    font-size: 12.5px;
+  }
+  .balance-chip {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+  .hero-card {
+    padding: 20px;
+  }
   .hero-title {
     font-size: 22px;
+  }
+  .session-main {
+    min-width: 0;
+    width: 100%;
   }
 }

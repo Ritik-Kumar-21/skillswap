@@ -40,7 +40,12 @@ export default function BookingModal({
 
   useEffect(() => {
     setErrorMsg("");
-  }, [selectedSlotId, activeMember.id]);
+  }, [selectedSlotId]);
+
+  useEffect(() => {
+    setErrorMsg("");
+    setConfirmedResult(null);
+  }, [activeMember.id, offer.id]);
 
   const mentor = getMemberById(state, offer.mentorId);
   const wallet = getMemberWalletSummary(state, activeMember.id);

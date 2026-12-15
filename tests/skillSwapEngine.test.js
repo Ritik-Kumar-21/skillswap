@@ -7,11 +7,13 @@ import {
   computeOfferRating,
   createOffer,
   filterAndSortOffers,
+  getMemberTransactions,
   getMemberWalletSummary,
   getMentorBookings,
   getOpenSlots,
   isOfferFullyBooked,
   loadState,
+  previewCancellationRefund,
   rateBooking,
   resetDemoState,
   saveState,
@@ -461,4 +463,74 @@ test("17. Combined marketplace filters/sort, mentor sorting, and storage persist
   // Reset restores starting demo state
   const reset = resetDemoState(storage, BASE_NOW);
   assert.equal(getMemberWalletSummary(reset, "m-ananya").balance, 10);
+});
+
+test("Audit: Exact 2-hour boundary refund, duplicate refund guard, and same-ms ledger ordering", () => {
+  let state = createInitialState(BASE_NOW);
+  // Book offer-1 slot-103 (+5h from BASE_NOW, cost 3) and cancel at exact 2h mark vs 1ms under
+  const b1 = bookSession(
+    state,
+    { learnerId: "m-ananya", offerId: "offer-1", slotId: "slot-103" },
+    BASE_NOW
+  );
+  assert.equal(b1.ok, true);
+  state = b1.state;
+
+  const startMs = Date.parse(b1.booking.startTime);
+  const exactTwoHoursBefore = startMs - 2 * 60 * 60 * 1000;
+  const oneMsUnderTwoHours = exactTwoHoursBefore + 1;
+
+  assert.equal(
+    previewCancellationRefund(b1.booking, exactTwoHoursBefore).refundAmount,
+    3
+  );
+  assert.equal(
+    previewCancellationRefund(b1.booking, oneMsUnderTwoHours).refundAmount,
+    1
+  );
+
+  // Cancel at exact 2h mark -> full refund
+  const c1 = cancelBooking(
+    state,
+    { memberId: "m-ananya", bookingId: b1.booking.id },
+    exactTwoHoursBefore
+  );
+  assert.equal(c1.ok, true);
+  assert.equal(c1.refundAmount, 3);
+  state = c1.state;
+
+  // Duplicate cancellation / duplicate refund is blocked
+  const dupCancel = cancelBooking(
+    state,
+    { memberId: "m-ananya", bookingId: b1.booking.id },
+    exactTwoHoursBefore
+  );
+  assert.equal(dupCancel.ok, false);
+  assert.equal(dupCancel.code, "ALREADY_CANCELLED");
+
+  // Same-millisecond booking + cancellation ordering by numeric TXN ID
+  const laterSameMs = exactTwoHoursBefore + 1000;
+  const b2 = bookSession(
+    state,
+    { learnerId: "m-ananya", offerId: "offer-3", slotId: "slot-108" },
+    laterSameMs
+  );
+  assert.equal(b2.ok, false); // slot-108 was +55m from BASE_NOW, which is now in the past at laterSameMs!
+  const b3 = bookSession(
+    state,
+    { learnerId: "m-ananya", offerId: "offer-3", slotId: "slot-110" },
+    laterSameMs
+  );
+  assert.equal(b3.ok, true);
+  const c2 = cancelBooking(
+    b3.state,
+    { memberId: "m-ananya", bookingId: b3.booking.id },
+    laterSameMs
+  );
+  assert.equal(c2.ok, true);
+
+  const txs = getMemberTransactions(c2.state, "m-ananya");
+  assert.equal(txs[0].id, c2.transaction.id);
+  assert.equal(txs[1].id, b3.transaction.id);
+  assert.equal(verifyLedgerIntegrity(c2.state).valid, true);
 });

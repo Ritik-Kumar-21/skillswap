@@ -23,11 +23,17 @@ export default function WalletView({ state, activeMember, onNavigate }) {
     [state, activeMember.id]
   );
 
-  // Compute running balance chronologically so each ledger row shows exact balance after that entry
+  // Compute running balance chronologically (tie-breaking by numeric TXN id)
   const rowsWithRunningBalance = useMemo(() => {
-    const chronological = transactions
-      .slice()
-      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    const parseSeq = (id) => {
+      const match = /-(\d+)$/.exec(String(id || ""));
+      return match ? Number(match[1]) : 0;
+    };
+    const chronological = transactions.slice().sort((a, b) => {
+      const timeDiff = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+      if (timeDiff !== 0) return timeDiff;
+      return parseSeq(a.id) - parseSeq(b.id);
+    });
 
     let running = wallet.startingCredits;
     const withBal = chronological.map((tx) => {

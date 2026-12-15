@@ -44,11 +44,20 @@ export function isOfferFullyBooked(offer, nowMs = Date.now()) {
   return getOpenSlots(offer, nowMs).length === 0;
 }
 
+function parseSeqId(id) {
+  const match = /-(\d+)$/.exec(String(id || ""));
+  return match ? Number(match[1]) : 0;
+}
+
 export function getMemberTransactions(state, memberId) {
   return state.transactions
     .filter((tx) => tx.memberId === memberId)
     .slice()
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    .sort((a, b) => {
+      const timeDiff = Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      if (timeDiff !== 0) return timeDiff;
+      return parseSeqId(b.id) - parseSeqId(a.id);
+    });
 }
 
 export function getMemberWalletSummary(state, memberId) {
@@ -258,7 +267,10 @@ export function bookSession(state, { learnerId, offerId, slotId }, nowMs = Date.
   }
 
   // Rule 2: Slot already occupied
-  if (slot.bookedByBookingId) {
+  const hasActiveSlotBooking = state.bookings.some(
+    (b) => b.slotId === slot.id && b.status === "Booked"
+  );
+  if (slot.bookedByBookingId || hasActiveSlotBooking) {
     return fail(
       "SLOT_OCCUPIED",
       "Slot unavailable: this time slot has already been booked by another learner.",
@@ -415,6 +427,16 @@ export function cancelBooking(state, { memberId, bookingId }, nowMs = Date.now()
     return fail(
       "ALREADY_CANCELLED",
       "This session has already been cancelled.",
+      state
+    );
+  }
+  const existingRefund = state.transactions.some(
+    (t) => t.bookingId === booking.id && t.type === "refund"
+  );
+  if (existingRefund) {
+    return fail(
+      "DUPLICATE_REFUND",
+      "A refund has already been issued for this booking.",
       state
     );
   }
@@ -812,6 +834,9 @@ export function loadState(storage = globalThis.localStorage, nowMs = Date.now())
       const fresh = createInitialState(nowMs);
       storage.setItem(STORAGE_KEY, JSON.stringify(fresh));
       return fresh;
+    }
+    if (!parsed.members.some((m) => m.id === parsed.activeMemberId)) {
+      return { ...parsed, activeMemberId: parsed.members[0].id };
     }
     return parsed;
   } catch {
