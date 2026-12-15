@@ -96,8 +96,10 @@ export default function WalletView({
         <button
           type="button"
           className="btn btn-secondary"
-          disabled={transactions.length === 0}
-          onClick={() => exportTransactionsToCsv(transactions, activeMember.name)}
+          disabled={rowsWithRunningBalance.length === 0}
+          onClick={() =>
+            exportTransactionsToCsv(rowsWithRunningBalance, activeMember.name)
+          }
         >
           <Download size={14} />
           Export Ledger CSV
@@ -150,12 +152,17 @@ export default function WalletView({
 
       <div
         className={`inline-alert ${wallet.reconciled ? "success" : "error"}`}
+        role={wallet.reconciled ? "status" : "alert"}
         style={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <ShieldCheck size={17} />
           <span>
-            <strong>Ledger Reconciliation Verified:</strong>{" "}
+            <strong>
+              {wallet.reconciled
+                ? "Ledger Reconciliation Verified:"
+                : "Ledger Reconciliation Mismatch:"}
+            </strong>{" "}
             <span className="mono tabular">
               {wallet.startingCredits} (starting) +{" "}
               {wallet.totalEarned + wallet.totalRefunded} (credits) -{" "}
@@ -163,10 +170,15 @@ export default function WalletView({
             </span>
           </span>
         </div>
-        <span className="badge badge-success tabular">
-          {wallet.transactionCount} transaction
-          {wallet.transactionCount === 1 ? "" : "s"}
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <span className={`badge ${wallet.reconciled ? "badge-success" : "badge-danger"}`}>
+            {wallet.reconciled ? "Ledger verified ✓" : "Reconciliation failed"}
+          </span>
+          <span className="badge badge-neutral tabular">
+            {wallet.transactionCount} transaction
+            {wallet.transactionCount === 1 ? "" : "s"}
+          </span>
+        </div>
       </div>
 
       {rowsWithRunningBalance.length === 0 ? (
@@ -188,86 +200,133 @@ export default function WalletView({
           </button>
         </div>
       ) : (
-        <div className="card">
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Transaction ID</th>
-                  <th>Date &amp; Time</th>
-                  <th>Type</th>
-                  <th>Booking</th>
-                  <th>Description</th>
-                  <th style={{ textAlign: "right" }}>Amount</th>
-                  <th style={{ textAlign: "right" }}>Balance</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rowsWithRunningBalance.map((tx) => {
-                  const typeBadge =
-                    tx.type === "earning"
-                      ? "badge-success"
-                      : tx.type === "refund"
-                      ? "badge-primary"
-                      : "badge-warning";
-                  const typeLabel =
-                    tx.type === "earning"
-                      ? "Earning"
-                      : tx.type === "refund"
-                      ? "Refund"
-                      : "Booking";
-                  const amountClass =
-                    tx.amount > 0
-                      ? "amount-positive"
-                      : tx.amount < 0
-                      ? "amount-negative"
-                      : "amount-zero";
-                  const amountText =
-                    tx.amount > 0 ? `+${tx.amount} cr` : `${tx.amount} cr`;
+        <>
+          <div className="card desktop-table-card">
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Transaction ID</th>
+                    <th>Date &amp; Time</th>
+                    <th>Type</th>
+                    <th>Booking</th>
+                    <th>Description</th>
+                    <th style={{ textAlign: "right" }}>Amount</th>
+                    <th style={{ textAlign: "right" }}>Running Balance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rowsWithRunningBalance.map((tx) => {
+                    const typeBadge =
+                      tx.type === "earning"
+                        ? "badge-success"
+                        : tx.type === "refund"
+                        ? "badge-primary"
+                        : "badge-warning";
+                    const typeLabel =
+                      tx.type === "earning"
+                        ? "Earning"
+                        : tx.type === "refund"
+                        ? "Refund"
+                        : "Booking";
+                    const amountClass =
+                      tx.amount > 0
+                        ? "amount-positive"
+                        : tx.amount < 0
+                        ? "amount-negative"
+                        : "amount-zero";
+                    const amountText =
+                      tx.amount > 0 ? `+${tx.amount} cr` : `${tx.amount} cr`;
 
-                  return (
-                    <tr key={tx.id}>
-                      <td className="mono" style={{ fontWeight: 600, fontSize: "12.5px" }}>
-                        {tx.id}
-                      </td>
-                      <td style={{ color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
-                        {formatDateTime(tx.createdAt)}
-                      </td>
-                      <td>
-                        <span className={`badge ${typeBadge}`}>{typeLabel}</span>
-                      </td>
-                      <td className="mono" style={{ fontSize: "12.5px" }}>
-                        {tx.bookingId}
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>{tx.skillTitle}</div>
-                        <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-                          {tx.note}
-                        </div>
-                      </td>
-                      <td
-                        className={`tabular ${amountClass}`}
-                        style={{ textAlign: "right", whiteSpace: "nowrap" }}
-                      >
-                        {amountText}
-                      </td>
-                      <td
-                        className="tabular"
-                        style={{
-                          textAlign: "right",
-                          fontWeight: 600,
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {tx.balanceAfter} cr
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                    return (
+                      <tr key={tx.id}>
+                        <td className="mono" style={{ fontWeight: 600, fontSize: "12.5px" }}>
+                          {tx.id}
+                        </td>
+                        <td style={{ color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
+                          {formatDateTime(tx.createdAt)}
+                        </td>
+                        <td>
+                          <span className={`badge ${typeBadge}`}>{typeLabel}</span>
+                        </td>
+                        <td className="mono" style={{ fontSize: "12.5px" }}>
+                          {tx.bookingId}
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{tx.skillTitle}</div>
+                          <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+                            {tx.note}
+                          </div>
+                        </td>
+                        <td
+                          className={`tabular ${amountClass}`}
+                          style={{ textAlign: "right", whiteSpace: "nowrap" }}
+                        >
+                          {amountText}
+                        </td>
+                        <td
+                          className="tabular"
+                          style={{
+                            textAlign: "right",
+                            fontWeight: 600,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {tx.balanceAfter} cr
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+
+          <div className="wallet-mobile-list">
+            {rowsWithRunningBalance.map((tx) => {
+              const typeBadge =
+                tx.type === "earning"
+                  ? "badge-success"
+                  : tx.type === "refund"
+                  ? "badge-primary"
+                  : "badge-warning";
+              const typeLabel =
+                tx.type === "earning"
+                  ? "Earning"
+                  : tx.type === "refund"
+                  ? "Refund"
+                  : "Booking";
+              const amountClass =
+                tx.amount > 0
+                  ? "amount-positive"
+                  : tx.amount < 0
+                  ? "amount-negative"
+                  : "amount-zero";
+              const amountText =
+                tx.amount > 0 ? `+${tx.amount} cr` : `${tx.amount} cr`;
+
+              return (
+                <article key={tx.id} className="wallet-mobile-card">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                    <span className={`badge ${typeBadge}`}>{typeLabel}</span>
+                    <span className={`tabular ${amountClass}`}>{amountText}</span>
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: "14px" }}>{tx.skillTitle}</div>
+                  <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
+                    {tx.note}
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--text-muted)", flexWrap: "wrap", gap: "6px" }}>
+                    <span className="mono">{tx.bookingId} · {tx.id}</span>
+                    <span>{formatDateTime(tx.createdAt)}</span>
+                  </div>
+                  <div style={{ fontSize: "12.5px", fontWeight: 600, borderTop: "1px solid var(--border)", paddingTop: "6px" }} className="tabular">
+                    Running Balance: {tx.balanceAfter} cr
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );

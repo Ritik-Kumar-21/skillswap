@@ -10,8 +10,10 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Moon,
   RotateCcw,
   Store,
+  Sun,
   UserCheck,
   UserPlus,
   Wallet,
@@ -55,8 +57,24 @@ const NAV_ITEMS = [
   { id: "mentor", label: "Mentor Desk", icon: GraduationCap },
 ];
 
+const THEME_STORAGE_KEY = "skillswap_theme_v1";
+
+function getInitialTheme() {
+  try {
+    const saved = globalThis.localStorage?.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+    if (globalThis.window?.matchMedia?.("(prefers-color-scheme: dark)")?.matches) {
+      return "dark";
+    }
+  } catch {
+    // Ignore storage access failures in non-browser/SSR contexts
+  }
+  return "light";
+}
+
 export default function App() {
   const [state, setState] = useState(() => loadState());
+  const [theme, setTheme] = useState(() => getInitialTheme());
   const [activeTab, setActiveTab] = useState("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -65,6 +83,15 @@ export default function App() {
   useEffect(() => {
     saveState(state);
   }, [state]);
+
+  useEffect(() => {
+    try {
+      globalThis.document?.documentElement?.setAttribute("data-theme", theme);
+      globalThis.localStorage?.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage access failures
+    }
+  }, [theme]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -466,6 +493,22 @@ export default function App() {
               </select>
             </div>
 
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              aria-label={
+                theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+              }
+              title={
+                theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+              }
+              onClick={() =>
+                setTheme((prev) => (prev === "dark" ? "light" : "dark"))
+              }
+            >
+              {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+
             {activeMember ? (
               <button
                 type="button"
@@ -492,7 +535,10 @@ export default function App() {
 
         <main className="page-content">
           {banner && (
-            <div className={`toast-banner ${banner.type}`} role="status">
+            <div
+              className={`toast-banner ${banner.type}`}
+              role={banner.type === "error" ? "alert" : "status"}
+            >
               <div className="toast-left">
                 {banner.type === "error" ? (
                   <AlertCircle size={17} />

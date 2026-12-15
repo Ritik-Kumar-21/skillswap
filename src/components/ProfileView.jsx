@@ -290,16 +290,17 @@ export default function ProfileView({
                   value={avatarUrl.startsWith("data:") ? "" : avatarUrl}
                   onChange={(e) => setAvatarUrl(e.target.value)}
                 />
-                <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+                <label htmlFor="edit-avatar-file" className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
                   <Upload size={13} />
                   Upload
-                  <input
-                    type="file"
-                    accept="image/*"
-                    style={{ display: "none" }}
-                    onChange={handlePhotoUpload}
-                  />
                 </label>
+                <input
+                  id="edit-avatar-file"
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={handlePhotoUpload}
+                />
                 {avatarUrl && (
                   <button
                     type="button"

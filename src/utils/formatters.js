@@ -66,8 +66,9 @@ export function exportTransactionsToCsv(transactions, memberName) {
     "Date",
     "Type",
     "Amount",
-    "Booking ID",
     "Skill",
+    "Booking ID",
+    "Running Balance",
     "Note",
   ];
   const escape = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
@@ -77,8 +78,9 @@ export function exportTransactionsToCsv(transactions, memberName) {
       new Date(tx.createdAt).toISOString(),
       tx.type,
       tx.amount,
-      tx.bookingId || "",
       tx.skillTitle || "",
+      tx.bookingId || "",
+      tx.balanceAfter ?? "",
       tx.note || "",
     ]
       .map(escape)

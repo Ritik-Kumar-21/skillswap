@@ -651,3 +651,125 @@ test("Upgrade: Guest access, student registration, duplicate roll rejection, pro
   assert.equal(guest.state.isGuest, true);
   assert.equal(guest.state.activeMemberId, null);
 });
+
+test("Task 1: Cancellation boundaries (2h, 1h59m, 1-credit refund 0, 3-credit refund 1, blocked after start)", () => {
+  let state = createInitialState(BASE_NOW);
+
+  // Book 3-credit slot (+5h from BASE_NOW)
+  const b3 = bookSession(
+    state,
+    { learnerId: "m-ananya", offerId: "offer-1", slotId: "slot-103" },
+    BASE_NOW
+  );
+  assert.equal(b3.ok, true);
+  state = b3.state;
+  const start3Ms = Date.parse(b3.booking.startTime);
+
+  // Exactly 2h before -> full refund 3
+  assert.equal(
+    previewCancellationRefund(b3.booking, start3Ms - 2 * 60 * 60 * 1000).refundAmount,
+    3
+  );
+  // 1h59m before -> 50% of 3 rounded down = 1
+  const oneHr59mBefore = start3Ms - (1 * 60 + 59) * 60 * 1000;
+  assert.equal(
+    previewCancellationRefund(b3.booking, oneHr59mBefore).refundAmount,
+    1
+  );
+
+  // Cannot cancel at start time or after start time
+  const atStart = cancelBooking(
+    state,
+    { memberId: "m-ananya", bookingId: b3.booking.id },
+    start3Ms
+  );
+  assert.equal(atStart.ok, false);
+  assert.equal(atStart.code, "SESSION_ALREADY_STARTED");
+  assert.equal(
+    atStart.error,
+    "This session has already started and can no longer be cancelled."
+  );
+
+  const afterStart = cancelBooking(
+    state,
+    { memberId: "m-ananya", bookingId: b3.booking.id },
+    start3Ms + 10 * 60 * 1000
+  );
+  assert.equal(afterStart.ok, false);
+  assert.equal(afterStart.code, "SESSION_ALREADY_STARTED");
+
+  // Cancel 3-credit booking at 1h59m before start -> refund 1
+  const c3Late = cancelBooking(
+    state,
+    { memberId: "m-ananya", bookingId: b3.booking.id },
+    oneHr59mBefore
+  );
+  assert.equal(c3Late.ok, true);
+  assert.equal(c3Late.refundAmount, 1);
+  state = c3Late.state;
+  assert.equal(getMemberWalletSummary(state, "m-ananya").balance, 8);
+
+  // Book 1-credit offer (+4h from BASE_NOW on offer-10) and cancel 1h59m before -> refund 0
+  const b1 = bookSession(
+    state,
+    { learnerId: "m-ananya", offerId: "offer-10", slotId: "slot-131" },
+    BASE_NOW
+  );
+  assert.equal(b1.ok, true);
+  state = b1.state;
+  const start1Ms = Date.parse(b1.booking.startTime);
+  const c1Late = cancelBooking(
+    state,
+    { memberId: "m-ananya", bookingId: b1.booking.id },
+    start1Ms - (1 * 60 + 59) * 60 * 1000
+  );
+  assert.equal(c1Late.ok, true);
+  assert.equal(c1Late.refundAmount, 0);
+  assert.equal(getMemberWalletSummary(c1Late.state, "m-ananya").balance, 7);
+  assert.equal(verifyLedgerIntegrity(c1Late.state).valid, true);
+});
+
+test("Task 2: Genuine ledger reconciliation detects corrupted transactions", () => {
+  const baseState = createInitialState(BASE_NOW);
+  const booked = bookSession(
+    baseState,
+    { learnerId: "m-ananya", offerId: "offer-1", slotId: "slot-103" },
+    BASE_NOW
+  );
+  assert.equal(booked.ok, true);
+  assert.equal(getMemberWalletSummary(booked.state, "m-ananya").reconciled, true);
+  assert.equal(verifyLedgerIntegrity(booked.state).valid, true);
+
+  // Corrupt the booking transaction amount (-3 -> -1)
+  const corruptedAmountState = {
+    ...booked.state,
+    transactions: booked.state.transactions.map((tx) =>
+      tx.id === booked.transaction.id ? { ...tx, amount: -1 } : tx
+    ),
+  };
+  const badSummary = getMemberWalletSummary(corruptedAmountState, "m-ananya");
+  assert.equal(badSummary.reconciled, false);
+  const integrity1 = verifyLedgerIntegrity(corruptedAmountState);
+  assert.equal(integrity1.valid, false);
+  assert.ok(integrity1.issues.some((msg) => msg.includes("Ledger mismatch")));
+
+  // Inject a rogue unbacked transaction
+  const rogueTxState = {
+    ...booked.state,
+    transactions: [
+      ...booked.state.transactions,
+      {
+        id: "TXN-9999",
+        memberId: "m-ananya",
+        type: "earning",
+        amount: 5,
+        bookingId: "BK-FAKE",
+        skillTitle: "Fake",
+        note: "Corrupted entry",
+        createdAt: new Date(BASE_NOW).toISOString(),
+      },
+    ],
+  };
+  assert.equal(getMemberWalletSummary(rogueTxState, "m-ananya").reconciled, false);
+  assert.equal(verifyLedgerIntegrity(rogueTxState).valid, false);
+});

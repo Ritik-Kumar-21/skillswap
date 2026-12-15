@@ -467,7 +467,7 @@ export default function MentorDeskView({
                         flexWrap: "wrap",
                         background:
                           booking.status === "Booked" && hasStarted
-                            ? "#fafdff"
+                            ? "var(--card-highlight-bg)"
                             : "var(--surface)",
                       }}
                     >

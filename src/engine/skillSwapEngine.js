@@ -82,16 +82,42 @@ export function getMemberWalletSummary(state, memberId) {
     }
   }
 
+  // Independent credit total derived directly from bookings
+  let expectedSpent = 0;
+  let expectedRefunded = 0;
+  let expectedEarned = 0;
+
+  for (const b of state.bookings) {
+    if (b.learnerId === memberId) {
+      expectedSpent += b.credits;
+      if (b.status === "Cancelled") {
+        expectedRefunded += b.refundAmount ?? 0;
+      }
+    }
+    if (b.mentorId === memberId && b.status === "Completed") {
+      expectedEarned += b.credits;
+    }
+  }
+
   const balance = startingCredits + netLedgerSum;
+  const expectedBalance =
+    startingCredits - expectedSpent + expectedRefunded + expectedEarned;
+  const reconciled =
+    balance === expectedBalance &&
+    totalSpent === expectedSpent &&
+    totalRefunded === expectedRefunded &&
+    totalEarned === expectedEarned;
+
   return {
     startingCredits,
     balance,
+    expectedBalance,
     netLedgerSum,
     totalSpent,
     totalRefunded,
     totalEarned,
     transactionCount: memberTxs.length,
-    reconciled: balance === startingCredits + netLedgerSum,
+    reconciled,
   };
 }
 
@@ -707,15 +733,22 @@ export function bookSession(state, { learnerId, offerId, slotId }, nowMs = Date.
 
 export function previewCancellationRefund(booking, nowMs = Date.now()) {
   const msBeforeStart = Date.parse(booking.startTime) - nowMs;
+  const hasStarted = msBeforeStart <= 0;
   const isFullRefund = msBeforeStart >= TWO_HOURS_MS;
-  const refundAmount = isFullRefund
+  const refundAmount = hasStarted
+    ? 0
+    : isFullRefund
     ? booking.credits
     : Math.floor(booking.credits * 0.5);
   return {
+    canCancel: !hasStarted && booking.status === "Booked",
+    hasStarted,
     isFullRefund,
     refundAmount,
     msBeforeStart,
-    ruleLabel: isFullRefund
+    ruleLabel: hasStarted
+      ? "Session has already started and can no longer be cancelled"
+      : isFullRefund
       ? "100% refund (>= 2 hours before start)"
       : "50% rounded down (< 2 hours before start)",
   };
@@ -740,6 +773,13 @@ export function cancelBooking(state, { memberId, bookingId }, nowMs = Date.now()
     return fail(
       "ALREADY_CANCELLED",
       "This session has already been cancelled.",
+      state
+    );
+  }
+  if (nowMs >= Date.parse(booking.startTime)) {
+    return fail(
+      "SESSION_ALREADY_STARTED",
+      "This session has already started and can no longer be cancelled.",
       state
     );
   }

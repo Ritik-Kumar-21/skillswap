@@ -19,6 +19,7 @@ import {
   getMentorBookings,
   getMentorCompletedCount,
   getOpenSlots,
+  getStudentDashboardStats,
   verifyLedgerIntegrity,
 } from "../engine/skillSwapEngine.js";
 import { formatSlotRange } from "../utils/formatters.js";
@@ -59,12 +60,21 @@ export default function OverviewView({
   const displayRoll = resolveDisplayRollNumber(activeMember, isGuest);
 
   const leaderboard = state.members
-    .map((m) => ({
-      member: m,
-      completed: getMentorCompletedCount(state, m.id),
-      offerCount: state.offers.filter((o) => o.mentorId === m.id).length,
-    }))
-    .sort((a, b) => b.completed - a.completed || b.offerCount - a.offerCount)
+    .map((m) => {
+      const mStats = getStudentDashboardStats(state, m.id);
+      return {
+        member: m,
+        completed: getMentorCompletedCount(state, m.id),
+        offerCount: mStats.offerCount,
+        averageRating: mStats.averageRating,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.completed - a.completed ||
+        (b.averageRating ?? 0) - (a.averageRating ?? 0) ||
+        b.offerCount - a.offerCount
+    )
     .slice(0, 4);
 
   return (
@@ -397,7 +407,7 @@ export default function OverviewView({
         <div className="card card-pad">
           <div style={{ marginBottom: "12px" }}>
             <h3 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>
-              Peer Mentor Activity
+              Top Mentors Leaderboard
             </h3>
             <p
               style={{
@@ -406,11 +416,11 @@ export default function OverviewView({
                 color: "var(--text-muted)",
               }}
             >
-              Live ranking by completed sessions &amp; published offers
+              Live ranking by completed mentoring sessions &amp; rating
             </p>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {leaderboard.map((item) => (
+            {leaderboard.map((item, idx) => (
               <div
                 key={item.member.id}
                 style={{
@@ -420,17 +430,27 @@ export default function OverviewView({
                   padding: "9px 12px",
                   borderRadius: "8px",
                   border: "1px solid var(--border)",
+                  gap: "10px",
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+                  <span
+                    className="badge badge-neutral mono"
+                    style={{ fontSize: "11px", minWidth: "28px", justifyContent: "center" }}
+                  >
+                    #{idx + 1}
+                  </span>
                   <MemberAvatar member={item.member} size="sm" />
-                  <div>
+                  <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: "13px" }}>
                       {item.member.name}
                     </div>
                     <div style={{ fontSize: "11.5px", color: "var(--text-muted)" }}>
                       <span className="mono">{item.member.rollNumber}</span> ·{" "}
                       {item.offerCount} offer{item.offerCount === 1 ? "" : "s"}
+                      {item.averageRating !== null
+                        ? ` · ${item.averageRating.toFixed(1)}★`
+                        : ""}
                     </div>
                   </div>
                 </div>

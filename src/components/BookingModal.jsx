@@ -163,7 +163,7 @@ export default function BookingModal({
               gap: "10px",
             }}
           >
-            <div style={{ fontSize: "13px", color: "#1e3a8a", fontWeight: 600 }}>
+            <div style={{ fontSize: "13px", color: "var(--info-text)", fontWeight: 600 }}>
               Guest Mode: choose a student profile or create yours (10 starting credits) to book a slot.
             </div>
             <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
@@ -225,7 +225,7 @@ export default function BookingModal({
                 display: "flex",
                 alignItems: "center",
                 gap: "8px",
-                color: "#065f46",
+                color: "var(--success-text)",
                 fontWeight: 700,
                 fontSize: "15px",
               }}
@@ -233,7 +233,7 @@ export default function BookingModal({
               <CheckCircle2 size={18} />
               Session Confirmed!
             </div>
-            <div style={{ fontSize: "13px", color: "#064e3b" }}>
+            <div style={{ fontSize: "13px", color: "var(--success-text)" }}>
               <div>
                 Booking ID:{" "}
                 <strong className="mono">{confirmedResult.booking.id}</strong>

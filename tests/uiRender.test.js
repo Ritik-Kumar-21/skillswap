@@ -58,6 +58,7 @@ test("UI Render Smoke: All views render without errors, display roll 2601030001,
       })
     );
     assert.match(overviewGuestHtml, /College Roll Number: 2601030001/);
+    assert.match(overviewGuestHtml, /Top Mentors Leaderboard/);
 
     const marketplaceHtml = renderToStaticMarkup(
       React.createElement(MarketplaceView, {
@@ -101,6 +102,7 @@ test("UI Render Smoke: All views render without errors, display roll 2601030001,
     );
     assert.match(sessionsHtml, /BK-1001/);
     assert.match(sessionsHtml, /BK-1002/);
+    assert.match(sessionsHtml, /Upcoming Calendar/);
     assert.match(sessionsHtml, /Cancel Session/);
 
     const mentorHtml = renderToStaticMarkup(
