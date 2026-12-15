@@ -22,11 +22,16 @@ import {
   formatSlotRange,
   toDateTimeLocalValue,
 } from "../utils/formatters.js";
+import StudentAccessRequired from "./StudentAccessRequired.jsx";
 
 export default function MentorDeskView({
   state,
   activeMember,
+  isGuest,
   nowMs,
+  onSelectStudent,
+  onGoToOnboarding,
+  onNavigate,
   onCreateOffer,
   onCompleteSession,
 }) {
@@ -45,17 +50,44 @@ export default function MentorDeskView({
 
   useEffect(() => {
     setFormError("");
-  }, [activeMember.id]);
+  }, [activeMember?.id, isGuest]);
 
   const mentorBookings = useMemo(
-    () => getMentorBookings(state, activeMember.id),
-    [state, activeMember.id]
+    () => (activeMember ? getMentorBookings(state, activeMember.id) : []),
+    [state, activeMember]
   );
 
   const mentorOffers = useMemo(
-    () => state.offers.filter((o) => o.mentorId === activeMember.id),
-    [state.offers, activeMember.id]
+    () =>
+      activeMember
+        ? state.offers.filter((o) => o.mentorId === activeMember.id)
+        : [],
+    [state.offers, activeMember]
   );
+
+  if (isGuest || !activeMember) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+        <div className="section-header">
+          <div>
+            <h1 className="section-title">Mentor Desk</h1>
+            <p className="section-subtitle">
+              Publish peer skill offers and earn time credits by completing
+              scheduled sessions.
+            </p>
+          </div>
+        </div>
+        <StudentAccessRequired
+          state={state}
+          title="Select a Student Profile to Open Mentor Desk"
+          description="Skill offers and mentor payouts are linked to a student profile. Select a profile below or create a new student profile to publish offers and complete bookings."
+          onSelectStudent={onSelectStudent}
+          onGoToOnboarding={onGoToOnboarding}
+          onNavigateMarketplace={() => onNavigate("marketplace")}
+        />
+      </div>
+    );
+  }
 
   const addSlotTimestamp = (ms) => {
     setFormError("");
@@ -404,8 +436,9 @@ export default function MentorDeskView({
                   fontSize: "13px",
                 }}
               >
-                No learners have booked your offers yet. Switch to another demo
-                member and book one of your offers to test Mentor Completion.
+                No learners have booked your offers yet. Switch to another
+                student profile and book one of your offers to test Mentor
+                Completion.
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>

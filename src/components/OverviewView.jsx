@@ -6,11 +6,13 @@ import {
   CheckCircle2,
   Coins,
   GraduationCap,
+  LogIn,
   ShieldCheck,
+  UserPlus,
   Users,
   Wallet,
 } from "lucide-react";
-import { ROLL_NUMBER } from "../config.js";
+import { resolveDisplayRollNumber } from "../config.js";
 import {
   getActiveLearnerBookings,
   getMemberWalletSummary,
@@ -20,17 +22,28 @@ import {
   verifyLedgerIntegrity,
 } from "../engine/skillSwapEngine.js";
 import { formatSlotRange } from "../utils/formatters.js";
+import MemberAvatar from "./MemberAvatar.jsx";
 
 export default function OverviewView({
   state,
   activeMember,
+  isGuest,
   nowMs,
   onNavigate,
+  onSelectStudent,
 }) {
-  const wallet = getMemberWalletSummary(state, activeMember.id);
-  const activeLearnerBookings = getActiveLearnerBookings(state, activeMember.id);
-  const mentorBookings = getMentorBookings(state, activeMember.id);
-  const pendingMentorCount = mentorBookings.filter((b) => b.status === "Booked").length;
+  const wallet = activeMember
+    ? getMemberWalletSummary(state, activeMember.id)
+    : null;
+  const activeLearnerBookings = activeMember
+    ? getActiveLearnerBookings(state, activeMember.id)
+    : [];
+  const mentorBookings = activeMember
+    ? getMentorBookings(state, activeMember.id)
+    : [];
+  const pendingMentorCount = mentorBookings.filter(
+    (b) => b.status === "Booked"
+  ).length;
 
   const openOffersCount = state.offers.filter(
     (offer) => getOpenSlots(offer, nowMs).length > 0
@@ -43,6 +56,7 @@ export default function OverviewView({
     (b) => b.status === "Completed"
   ).length;
   const integrity = verifyLedgerIntegrity(state);
+  const displayRoll = resolveDisplayRollNumber(activeMember, isGuest);
 
   const leaderboard = state.members
     .map((m) => ({
@@ -58,10 +72,17 @@ export default function OverviewView({
       <section className="hero-card">
         <div>
           <div className="hero-eyebrow">
-            <span className="roll-highlight mono">
-              <GraduationCap size={14} />
-              ROLL NO: {ROLL_NUMBER}
-            </span>
+            {displayRoll ? (
+              <span className="roll-highlight mono">
+                <GraduationCap size={14} />
+                ROLL NO: {displayRoll}
+              </span>
+            ) : (
+              <span className="roll-highlight">
+                <GraduationCap size={14} />
+                GUEST ACCESS · OPEN CAMPUS EXCHANGE
+              </span>
+            )}
             <span className="badge badge-success">
               <ShieldCheck size={12} />
               {integrity.valid ? "All Ledgers Reconciled" : "Ledger Check Alert"}
@@ -71,10 +92,9 @@ export default function OverviewView({
             Teach what you know. Spend time credits to learn what you need.
           </h1>
           <p className="hero-desc">
-            SkillSwap is a peer-to-peer skill exchange platform powered by time
-            credits. Every new member starts with 10 credits, earns credits by
-            completing mentorship sessions, and books peer slots under strict
-            conflict and balance rules.
+            SkillSwap connects college peers for structured 1-on-1 mentoring
+            paid in time credits instead of money. Create a student profile,
+            switch between campus profiles, or browse openly as a guest.
           </p>
           <div className="hero-actions">
             <button
@@ -85,19 +105,30 @@ export default function OverviewView({
               Browse Skill Marketplace
               <ArrowRight size={15} />
             </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => onNavigate("mentor")}
-            >
-              Open Mentor Desk
-            </button>
+            {isGuest ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => onNavigate("onboarding")}
+              >
+                <UserPlus size={15} />
+                Create or Select Student Profile
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => onNavigate("profile")}
+              >
+                View Student Profile
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => onNavigate("wallet")}
+              onClick={() => onNavigate("mentor")}
             >
-              Inspect Credit Wallet
+              Open Mentor Desk
             </button>
           </div>
         </div>
@@ -119,8 +150,8 @@ export default function OverviewView({
               <Coins size={12} />
             </span>
             <span>
-              <strong>10 starting credits</strong> per member; mentor credits move
-              only after session completion.
+              <strong>10 starting credits</strong> per student; mentor credits
+              transfer only after session completion.
             </span>
           </div>
           <div className="hero-rule-row">
@@ -128,8 +159,8 @@ export default function OverviewView({
               <CheckCircle2 size={12} />
             </span>
             <span>
-              <strong>Max 3 active bookings</strong> and zero overlapping times
-              or self-bookings allowed.
+              <strong>Max 3 active bookings</strong> with strict overlap,
+              past-slot, and self-booking protection.
             </span>
           </div>
           <div className="hero-rule-row">
@@ -147,12 +178,16 @@ export default function OverviewView({
       <section className="stats-grid">
         <div className="stat-card">
           <div className="stat-label">
-            <span>Your Credit Balance</span>
+            <span>{isGuest ? "Starting Credit Grant" : "Your Credit Balance"}</span>
             <Wallet size={15} color="var(--primary)" />
           </div>
-          <div className="stat-value tabular">{wallet.balance} cr</div>
+          <div className="stat-value tabular">
+            {isGuest ? "10 cr" : `${wallet.balance} cr`}
+          </div>
           <div className="stat-foot">
-            Active member: {activeMember.name}
+            {isGuest
+              ? "Awarded when you create or select a profile"
+              : `Active student: ${activeMember.name}`}
           </div>
         </div>
 
@@ -169,14 +204,16 @@ export default function OverviewView({
 
         <div className="stat-card">
           <div className="stat-label">
-            <span>Your Active Bookings</span>
+            <span>{isGuest ? "Registered Students" : "Your Active Bookings"}</span>
             <Users size={15} color="var(--primary)" />
           </div>
           <div className="stat-value tabular">
-            {activeLearnerBookings.length} / 3
+            {isGuest ? state.members.length : `${activeLearnerBookings.length} / 3`}
           </div>
           <div className="stat-foot">
-            {pendingMentorCount} incoming as mentor
+            {isGuest
+              ? "Click Student Access to sign in locally"
+              : `${pendingMentorCount} incoming as mentor`}
           </div>
         </div>
 
@@ -187,7 +224,7 @@ export default function OverviewView({
           </div>
           <div className="stat-value tabular">{completedCount}</div>
           <div className="stat-foot">
-            Across {state.members.length} demo members
+            Across {state.members.length} student profiles
           </div>
         </div>
       </section>
@@ -199,8 +236,8 @@ export default function OverviewView({
               End-to-End Exchange Flow
             </h2>
             <p className="section-subtitle">
-              Switch demo members from the top bar anytime to test both learner
-              and mentor perspectives.
+              Switch active student profiles from the top bar anytime to manage
+              learner bookings and mentor payouts.
             </p>
           </div>
         </div>
@@ -208,21 +245,21 @@ export default function OverviewView({
           <div className="step-card">
             <div className="step-num">1</div>
             <div style={{ fontWeight: 700, marginBottom: "4px" }}>
-              Browse &amp; Book a Slot
+              Join or Browse as Guest
             </div>
             <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
-              Filter offers by category, level, cost, or rating. Credits are
-              held from your wallet immediately on booking.
+              Explore offers openly as a guest, select a campus student profile,
+              or register your own profile with 10 starting credits.
             </div>
           </div>
           <div className="step-card">
             <div className="step-num">2</div>
             <div style={{ fontWeight: 700, marginBottom: "4px" }}>
-              Teach &amp; Mark Completed
+              Book &amp; Complete Sessions
             </div>
             <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
-              Once a session start time passes, the mentor marks it Completed in
-              Mentor Desk and receives the credits.
+              Credits are held on booking and transferred to the mentor&apos;s
+              reconciled ledger once the started session is marked Completed.
             </div>
           </div>
           <div className="step-card">
@@ -232,7 +269,7 @@ export default function OverviewView({
             </div>
             <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
               Learners leave one 1–5 star review after completion, or cancel
-              booked slots under the 2-hour rule.
+              booked slots under the 2-hour refund policy.
             </div>
           </div>
         </div>
@@ -246,11 +283,15 @@ export default function OverviewView({
               alignItems: "center",
               justifyContent: "space-between",
               marginBottom: "12px",
+              gap: "10px",
+              flexWrap: "wrap",
             }}
           >
             <div>
               <h3 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>
-                {activeMember.name}&apos;s Active Schedule
+                {isGuest
+                  ? "Quick Student Profile Access"
+                  : `${activeMember.name}'s Active Schedule`}
               </h3>
               <p
                 style={{
@@ -259,19 +300,52 @@ export default function OverviewView({
                   color: "var(--text-muted)",
                 }}
               >
-                Upcoming booked sessions as learner
+                {isGuest
+                  ? "Choose a local student profile to start booking and mentoring"
+                  : "Upcoming booked sessions as learner"}
               </p>
             </div>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() => onNavigate("sessions")}
+              onClick={() => onNavigate(isGuest ? "onboarding" : "sessions")}
             >
-              Manage Sessions
+              {isGuest ? "All Profiles & Register" : "Manage Sessions"}
             </button>
           </div>
 
-          {activeLearnerBookings.length === 0 ? (
+          {isGuest ? (
+            <div className="student-quick-grid">
+              {state.members.slice(0, 4).map((member) => {
+                const mWallet = getMemberWalletSummary(state, member.id);
+                return (
+                  <button
+                    key={member.id}
+                    type="button"
+                    className="student-pick-card"
+                    onClick={() => onSelectStudent(member.id)}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "9px", minWidth: 0 }}>
+                      <MemberAvatar member={member} size="sm" />
+                      <div style={{ textAlign: "left", minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: "13px" }}>
+                          {member.name}
+                        </div>
+                        <div style={{ fontSize: "11.5px", color: "var(--text-muted)" }}>
+                          <span className="mono">{member.rollNumber}</span> ·{" "}
+                          {member.semester}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="badge badge-neutral tabular">
+                      <LogIn size={11} />
+                      {mWallet.balance} cr
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : activeLearnerBookings.length === 0 ? (
             <div
               style={{
                 padding: "20px",
@@ -356,13 +430,14 @@ export default function OverviewView({
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <div className="avatar avatar-sm">{item.member.initials}</div>
+                  <MemberAvatar member={item.member} size="sm" />
                   <div>
                     <div style={{ fontWeight: 600, fontSize: "13px" }}>
                       {item.member.name}
                     </div>
                     <div style={{ fontSize: "11.5px", color: "var(--text-muted)" }}>
-                      {item.offerCount} published offer{item.offerCount === 1 ? "" : "s"}
+                      <span className="mono">{item.member.rollNumber}</span> ·{" "}
+                      {item.offerCount} offer{item.offerCount === 1 ? "" : "s"}
                     </div>
                   </div>
                 </div>

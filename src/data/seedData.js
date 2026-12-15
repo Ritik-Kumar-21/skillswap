@@ -4,6 +4,57 @@ function offsetIso(baseMs, offsetMinutes) {
   return new Date(baseMs + offsetMinutes * 60 * 1000).toISOString();
 }
 
+export const SEED_PROFILE_DEFAULTS = {
+  "m-ananya": {
+    rollNumber: "24BCS104",
+    course: "B.Tech Computer Science",
+    semester: "Semester 5",
+    avatarUrl: "",
+    skillsToTeach: ["TypeScript", "UI Accessibility", "React Design Systems"],
+    skillsToLearn: ["System Design", "Data Visualization", "Spanish"],
+  },
+  "m-rohan": {
+    rollNumber: "24BCS118",
+    course: "B.Tech Computer Science",
+    semester: "Semester 6",
+    avatarUrl: "",
+    skillsToTeach: ["React Architecture", "System Design", "Git & Linux"],
+    skillsToLearn: ["Figma Prototyping", "SQL Tuning", "Guitar"],
+  },
+  "m-meera": {
+    rollNumber: "24BFA205",
+    course: "B.A. Music & Modern Languages",
+    semester: "Semester 4",
+    avatarUrl: "",
+    skillsToTeach: ["Conversational Spanish", "Acoustic Guitar", "Music Theory"],
+    skillsToLearn: ["UI Accessibility", "Technical Resume Writing"],
+  },
+  "m-kabir": {
+    rollNumber: "24BDS072",
+    course: "B.Tech Data Science & AI",
+    semester: "Semester 6",
+    avatarUrl: "",
+    skillsToTeach: ["Python & Pandas", "SQL Optimization", "Linear Algebra"],
+    skillsToLearn: ["Docker & CI/CD", "React Hooks"],
+  },
+  "m-zoya": {
+    rollNumber: "24BDN311",
+    course: "B.Des Interaction Design",
+    semester: "Semester 5",
+    avatarUrl: "",
+    skillsToTeach: ["Figma Auto-Layout", "Design Tokens", "Interview Prep"],
+    skillsToLearn: ["TypeScript Generics", "Data Wrangling"],
+  },
+  "m-dev": {
+    rollNumber: "24BIT089",
+    course: "B.Tech Information Technology",
+    semester: "Semester 7",
+    avatarUrl: "",
+    skillsToTeach: ["Docker Containers", "CI/CD Pipelines", "Cloud Tooling"],
+    skillsToLearn: ["SQL Window Functions", "Linux Shell", "Interview Prep"],
+  },
+};
+
 export function createInitialState(nowMs = Date.now()) {
   // Round down to whole minute for clean, deterministic timestamps
   const baseMs = Math.floor(nowMs / 60000) * 60000;
@@ -15,7 +66,8 @@ export function createInitialState(nowMs = Date.now()) {
       role: "CS & UI Engineering",
       initials: "AV",
       startingCredits: STARTING_CREDITS,
-      bio: "Third-year CS student teaching TypeScript patterns and accessible interfaces.",
+      bio: "Third-year CS student teaching TypeScript patterns and accessible web interfaces.",
+      ...SEED_PROFILE_DEFAULTS["m-ananya"],
     },
     {
       id: "m-rohan",
@@ -23,7 +75,8 @@ export function createInitialState(nowMs = Date.now()) {
       role: "Full-Stack & Systems",
       initials: "RK",
       startingCredits: STARTING_CREDITS,
-      bio: "Builds React apps and Linux tooling; enjoys mentoring peers on architecture.",
+      bio: "Builds full-stack React applications and Linux tooling; enjoys mentoring peers on architecture.",
+      ...SEED_PROFILE_DEFAULTS["m-rohan"],
     },
     {
       id: "m-meera",
@@ -31,7 +84,8 @@ export function createInitialState(nowMs = Date.now()) {
       role: "Music & Languages",
       initials: "MN",
       startingCredits: STARTING_CREDITS,
-      bio: "Classical guitarist and polyglot offering structured beginner-friendly sessions.",
+      bio: "Classical guitarist and polyglot offering structured peer coaching sessions.",
+      ...SEED_PROFILE_DEFAULTS["m-meera"],
     },
     {
       id: "m-kabir",
@@ -40,6 +94,7 @@ export function createInitialState(nowMs = Date.now()) {
       initials: "KS",
       startingCredits: STARTING_CREDITS,
       bio: "Analytics lead for campus research lab; teaches SQL, Pandas, and linear algebra.",
+      ...SEED_PROFILE_DEFAULTS["m-kabir"],
     },
     {
       id: "m-zoya",
@@ -47,7 +102,8 @@ export function createInitialState(nowMs = Date.now()) {
       role: "Product Design & Career",
       initials: "ZK",
       startingCredits: STARTING_CREDITS,
-      bio: "Product design fellow helping peers with Figma workflows and portfolio reviews.",
+      bio: "Product design fellow helping students with Figma workflows and portfolio reviews.",
+      ...SEED_PROFILE_DEFAULTS["m-zoya"],
     },
     {
       id: "m-dev",
@@ -56,6 +112,7 @@ export function createInitialState(nowMs = Date.now()) {
       initials: "DP",
       startingCredits: STARTING_CREDITS,
       bio: "Runs container workshops and automation clinics; active peer learner.",
+      ...SEED_PROFILE_DEFAULTS["m-dev"],
     },
   ];
 
@@ -409,12 +466,14 @@ export function createInitialState(nowMs = Date.now()) {
 
   return {
     version: 1,
-    activeMemberId: "m-ananya",
+    isGuest: true,
+    activeMemberId: null,
     counters: {
       booking: 1003,
       transaction: 1003,
       offer: 14,
       slot: 142,
+      member: 6,
     },
     members,
     offers,

@@ -6,11 +6,14 @@ import {
   completeSession,
   computeOfferRating,
   createOffer,
+  createStudentProfile,
+  enterGuestMode,
   filterAndSortOffers,
   getMemberTransactions,
   getMemberWalletSummary,
   getMentorBookings,
   getOpenSlots,
+  getStudentDashboardStats,
   isOfferFullyBooked,
   loadState,
   previewCancellationRefund,
@@ -18,9 +21,11 @@ import {
   resetDemoState,
   saveState,
   switchMember,
+  updateStudentProfile,
   verifyLedgerIntegrity,
 } from "../src/engine/skillSwapEngine.js";
 import { createInitialState } from "../src/data/seedData.js";
+import { INSTITUTION_ROLL_NUMBER, resolveDisplayRollNumber } from "../src/config.js";
 
 function createMemoryStorage() {
   const store = new Map();
@@ -533,4 +538,110 @@ test("Audit: Exact 2-hour boundary refund, duplicate refund guard, and same-ms l
   assert.equal(txs[0].id, c2.transaction.id);
   assert.equal(txs[1].id, b3.transaction.id);
   assert.equal(verifyLedgerIntegrity(c2.state).valid, true);
+});
+
+test("Upgrade: Guest access, student registration, duplicate roll rejection, profile editing, and persistence", () => {
+  const storage = createMemoryStorage();
+  let state = loadState(storage, BASE_NOW);
+
+  // 1. Starts in Guest Mode without sign-in wall
+  assert.equal(state.isGuest, true);
+  assert.equal(state.activeMemberId, null);
+  assert.notEqual(INSTITUTION_ROLL_NUMBER, "YOUR_ROLL_NUMBER");
+  assert.equal(resolveDisplayRollNumber(null, true), INSTITUTION_ROLL_NUMBER || null);
+
+  // 2. Create a new student profile with 10 starting credits
+  const reg = createStudentProfile(state, {
+    name: "Aarav Mehta",
+    rollNumber: "24BCS145",
+    course: "B.Tech Computer Science",
+    semester: "Semester 4",
+    skillsToTeach: "Python, FastAPI, SQL",
+    skillsToLearn: "React, Figma",
+    bio: "Backend builder learning frontend polish.",
+  });
+  assert.equal(reg.ok, true);
+  assert.equal(reg.student.rollNumber, "24BCS145");
+  assert.equal(reg.student.startingCredits, 10);
+  state = reg.state;
+  assert.equal(state.isGuest, false);
+  assert.equal(state.activeMemberId, reg.student.id);
+  assert.equal(getMemberWalletSummary(state, reg.student.id).balance, 10);
+
+  // 3. Reject duplicate roll numbers (case-insensitive)
+  const dupSeedRoll = createStudentProfile(state, {
+    name: "Duplicate User",
+    rollNumber: "24bcs104", // already belongs to Ananya Verma
+    course: "B.Tech CS",
+    semester: "Semester 5",
+    skillsToTeach: "C++",
+  });
+  assert.equal(dupSeedRoll.ok, false);
+  assert.equal(dupSeedRoll.code, "DUPLICATE_ROLL_NUMBER");
+
+  const dupNewRoll = createStudentProfile(state, {
+    name: "Another User",
+    rollNumber: "24bcs145",
+    course: "B.Tech CS",
+    semester: "Semester 3",
+    skillsToTeach: "Java",
+  });
+  assert.equal(dupNewRoll.ok, false);
+  assert.equal(dupNewRoll.code, "DUPLICATE_ROLL_NUMBER");
+
+  // 4. Book a session and publish an offer as newly registered student
+  const booked = bookSession(
+    state,
+    { learnerId: reg.student.id, offerId: "offer-1", slotId: "slot-103" },
+    BASE_NOW
+  );
+  assert.equal(booked.ok, true);
+  state = booked.state;
+  assert.equal(getMemberWalletSummary(state, reg.student.id).balance, 7);
+
+  // 5. Edit profile while preserving wallet & bookings, and check duplicate roll guard on edit
+  const badEdit = updateStudentProfile(state, {
+    memberId: reg.student.id,
+    name: "Aarav Mehta",
+    rollNumber: "24BCS118", // Rohan's roll number
+    course: "B.Tech Computer Science",
+    semester: "Semester 5",
+    skillsToTeach: "Python, FastAPI",
+  });
+  assert.equal(badEdit.ok, false);
+  assert.equal(badEdit.code, "DUPLICATE_ROLL_NUMBER");
+
+  const goodEdit = updateStudentProfile(state, {
+    memberId: reg.student.id,
+    name: "Aarav K. Mehta",
+    rollNumber: "24BCS145",
+    course: "B.Tech AI & Data Science",
+    semester: "Semester 5",
+    skillsToTeach: "Python, FastAPI, Docker",
+    skillsToLearn: "React, System Design",
+  });
+  assert.equal(goodEdit.ok, true);
+  state = goodEdit.state;
+  assert.equal(getMemberWalletSummary(state, reg.student.id).balance, 7);
+
+  const stats = getStudentDashboardStats(state, reg.student.id);
+  assert.equal(stats.upcomingAsLearner, 1);
+
+  // 6. Persist to storage, reload, switch student, and return to guest mode
+  saveState(state, storage);
+  const reloaded = loadState(storage, BASE_NOW);
+  const reloadedStudent = reloaded.members.find((m) => m.id === reg.student.id);
+  assert.equal(reloadedStudent.name, "Aarav K. Mehta");
+  assert.equal(reloadedStudent.course, "B.Tech AI & Data Science");
+  assert.equal(getMemberWalletSummary(reloaded, reg.student.id).balance, 7);
+
+  const switched = switchMember(reloaded, "m-ananya");
+  assert.equal(switched.ok, true);
+  assert.equal(switched.state.isGuest, false);
+  assert.equal(switched.state.activeMemberId, "m-ananya");
+
+  const guest = enterGuestMode(switched.state);
+  assert.equal(guest.ok, true);
+  assert.equal(guest.state.isGuest, true);
+  assert.equal(guest.state.activeMemberId, null);
 });

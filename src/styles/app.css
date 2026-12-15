@@ -229,6 +229,109 @@ textarea {
   font-size: 11px;
 }
 
+.avatar-lg {
+  width: 64px;
+  height: 64px;
+  font-size: 20px;
+}
+
+.avatar-img {
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+/* Onboarding & Student Profile Views */
+.onboarding-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.student-directory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.student-directory-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.student-directory-card:hover {
+  border-color: var(--border-strong);
+}
+
+.student-directory-card.active {
+  border-color: var(--primary-border);
+  background: #f8fbff;
+}
+
+.student-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.student-pick-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.student-pick-card:hover {
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+}
+
+.form-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.skill-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.skill-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+.profile-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
 .member-mini-name {
   font-size: 13px;
   font-weight: 600;
@@ -1262,6 +1365,9 @@ textarea {
   .overview-two-col {
     grid-template-columns: 1fr;
   }
+  .onboarding-grid {
+    grid-template-columns: 1fr;
+  }
   .recommended-list {
     grid-template-columns: 1fr;
   }
@@ -1346,5 +1452,14 @@ textarea {
   .session-main {
     min-width: 0;
     width: 100%;
+  }
+  .student-quick-grid {
+    grid-template-columns: 1fr;
+  }
+  .form-two-col {
+    grid-template-columns: 1fr;
+  }
+  .student-directory-card {
+    flex-direction: column;
   }
 }

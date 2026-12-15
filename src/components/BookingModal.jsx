@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   Clock,
   Coins,
+  LogIn,
+  UserPlus,
   X,
 } from "lucide-react";
 import { TWO_HOURS_MS } from "../config.js";
@@ -22,6 +24,8 @@ export default function BookingModal({
   nowMs,
   onClose,
   onConfirmBooking,
+  onSelectStudent,
+  onGoToOnboarding,
   onGoToSessions,
 }) {
   const sortedSlots = offer.slots
@@ -45,14 +49,24 @@ export default function BookingModal({
   useEffect(() => {
     setErrorMsg("");
     setConfirmedResult(null);
-  }, [activeMember.id, offer.id]);
+  }, [activeMember?.id, offer.id]);
 
   const mentor = getMemberById(state, offer.mentorId);
-  const wallet = getMemberWalletSummary(state, activeMember.id);
-  const activeCount = getActiveLearnerBookings(state, activeMember.id).length;
-  const isOwnOffer = offer.mentorId === activeMember.id;
+  const wallet = activeMember
+    ? getMemberWalletSummary(state, activeMember.id)
+    : null;
+  const activeCount = activeMember
+    ? getActiveLearnerBookings(state, activeMember.id).length
+    : 0;
+  const isOwnOffer = activeMember ? offer.mentorId === activeMember.id : false;
 
   const handleConfirm = () => {
+    if (!activeMember) {
+      setErrorMsg(
+        "You are browsing in Guest Mode. Select or create a student profile above to book this slot."
+      );
+      return;
+    }
     if (!selectedSlotId) {
       setErrorMsg("Please select a time slot first.");
       return;
@@ -114,34 +128,75 @@ export default function BookingModal({
           </button>
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: "12px",
-            padding: "10px 14px",
-            borderRadius: "9px",
-            background: "var(--surface-subtle)",
-            fontSize: "12.5px",
-            flexWrap: "wrap",
-          }}
-        >
-          <span>
-            Booking as <strong>{activeMember.name}</strong>
-          </span>
-          <span className="tabular">
-            Balance: <strong>{wallet.balance} cr</strong> · Active bookings:{" "}
-            <strong>{activeCount}/3</strong>
-          </span>
-        </div>
+        {activeMember ? (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "12px",
+              padding: "10px 14px",
+              borderRadius: "9px",
+              background: "var(--surface-subtle)",
+              fontSize: "12.5px",
+              flexWrap: "wrap",
+            }}
+          >
+            <span>
+              Booking as <strong>{activeMember.name}</strong> (
+              <span className="mono">{activeMember.rollNumber}</span>)
+            </span>
+            <span className="tabular">
+              Balance: <strong>{wallet.balance} cr</strong> · Active bookings:{" "}
+              <strong>{activeCount}/3</strong>
+            </span>
+          </div>
+        ) : (
+          <div
+            style={{
+              padding: "12px 14px",
+              borderRadius: "9px",
+              background: "var(--primary-soft)",
+              border: "1px solid var(--primary-border)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "10px",
+            }}
+          >
+            <div style={{ fontSize: "13px", color: "#1e3a8a", fontWeight: 600 }}>
+              Guest Mode: choose a student profile or create yours (10 starting credits) to book a slot.
+            </div>
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+              {state.members.slice(0, 4).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => onSelectStudent(m.id)}
+                >
+                  <LogIn size={12} />
+                  {m.name}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={onGoToOnboarding}
+              >
+                <UserPlus size={12} />
+                New Student Profile
+              </button>
+            </div>
+          </div>
+        )}
 
         {isOwnOffer && !confirmedResult && (
           <div className="inline-alert warning">
             <AlertCircle size={16} style={{ flexShrink: 0, marginTop: "1px" }} />
             <span>
               This is your own skill offer. Self-booking is blocked — switch to
-              another demo member or click Confirm to verify the validation guard.
+              another student profile or click Confirm to verify the validation
+              guard.
             </span>
           </div>
         )}
@@ -198,7 +253,7 @@ export default function BookingModal({
                   {confirmedResult.booking.credits} credits
                 </strong>{" "}
                 (New balance:{" "}
-                <strong className="tabular">{wallet.balance} cr</strong>)
+                <strong className="tabular">{wallet?.balance} cr</strong>)
               </div>
             </div>
             <div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>

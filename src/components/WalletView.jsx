@@ -15,16 +15,27 @@ import {
   exportTransactionsToCsv,
   formatDateTime,
 } from "../utils/formatters.js";
+import StudentAccessRequired from "./StudentAccessRequired.jsx";
 
-export default function WalletView({ state, activeMember, onNavigate }) {
-  const wallet = getMemberWalletSummary(state, activeMember.id);
+export default function WalletView({
+  state,
+  activeMember,
+  isGuest,
+  onSelectStudent,
+  onGoToOnboarding,
+  onNavigate,
+}) {
+  const wallet = activeMember
+    ? getMemberWalletSummary(state, activeMember.id)
+    : null;
   const transactions = useMemo(
-    () => getMemberTransactions(state, activeMember.id),
-    [state, activeMember.id]
+    () => (activeMember ? getMemberTransactions(state, activeMember.id) : []),
+    [state, activeMember]
   );
 
   // Compute running balance chronologically (tie-breaking by numeric TXN id)
   const rowsWithRunningBalance = useMemo(() => {
+    if (!wallet) return [];
     const parseSeq = (id) => {
       const match = /-(\d+)$/.exec(String(id || ""));
       return match ? Number(match[1]) : 0;
@@ -42,7 +53,31 @@ export default function WalletView({ state, activeMember, onNavigate }) {
     });
 
     return withBal.reverse();
-  }, [transactions, wallet.startingCredits]);
+  }, [transactions, wallet]);
+
+  if (isGuest || !activeMember || !wallet) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+        <div className="section-header">
+          <div>
+            <h1 className="section-title">Credit Wallet</h1>
+            <p className="section-subtitle">
+              Select or create a student profile to view your 10 starting
+              credits and reconciled transaction ledger.
+            </p>
+          </div>
+        </div>
+        <StudentAccessRequired
+          state={state}
+          title="Select a Student Profile to View Wallet"
+          description="Credit wallets and transaction ledgers belong to individual student profiles. Select an existing student below or register a new profile to start with 10 credits."
+          onSelectStudent={onSelectStudent}
+          onGoToOnboarding={onGoToOnboarding}
+          onNavigateMarketplace={() => onNavigate("marketplace")}
+        />
+      </div>
+    );
+  }
 
   const netSign = wallet.netLedgerSum >= 0 ? "+" : "";
 

@@ -3,11 +3,12 @@ import {
   DURATIONS,
   LEVELS,
   MAX_ACTIVE_BOOKINGS,
+  SEMESTERS,
   STARTING_CREDITS,
   STORAGE_KEY,
   TWO_HOURS_MS,
 } from "../config.js";
-import { createInitialState } from "../data/seedData.js";
+import { createInitialState, SEED_PROFILE_DEFAULTS } from "../data/seedData.js";
 
 function fail(code, error, state) {
   return { ok: false, code, error, state };
@@ -206,6 +207,8 @@ export function filterAndSortOffers(
 }
 
 export function getRecommendedOffers(state, memberId, nowMs = Date.now()) {
+  if (!memberId) return [];
+  const member = getMemberById(state, memberId);
   const bookedOfferIds = new Set(
     state.bookings.filter((b) => b.learnerId === memberId).map((b) => b.offerId)
   );
@@ -215,29 +218,339 @@ export function getRecommendedOffers(state, memberId, nowMs = Date.now()) {
       .map((b) => getOfferById(state, b.offerId)?.category)
       .filter(Boolean)
   );
-  if (preferredCategories.size === 0) return [];
+  const interests = Array.isArray(member?.skillsToLearn)
+    ? member.skillsToLearn.map((s) => s.toLowerCase())
+    : [];
+
+  if (preferredCategories.size === 0 && interests.length === 0) return [];
 
   return state.offers
-    .filter(
-      (offer) =>
-        offer.mentorId !== memberId &&
-        !bookedOfferIds.has(offer.id) &&
-        preferredCategories.has(offer.category) &&
-        !isOfferFullyBooked(offer, nowMs)
-    )
+    .filter((offer) => {
+      if (offer.mentorId === memberId) return false;
+      if (bookedOfferIds.has(offer.id)) return false;
+      if (isOfferFullyBooked(offer, nowMs)) return false;
+      if (preferredCategories.has(offer.category)) return true;
+      if (interests.length === 0) return false;
+      const haystack = `${offer.title} ${offer.category} ${offer.description}`.toLowerCase();
+      return interests.some((kw) => kw.length >= 2 && haystack.includes(kw));
+    })
     .slice(0, 3);
 }
 
 export function switchMember(state, memberId) {
   if (!getMemberById(state, memberId)) {
-    return fail("INVALID_MEMBER", "Selected member does not exist.", state);
+    return fail("INVALID_MEMBER", "Selected student profile does not exist.", state);
   }
   return {
     ok: true,
     state: {
       ...state,
+      isGuest: false,
       activeMemberId: memberId,
     },
+  };
+}
+
+export function enterGuestMode(state) {
+  return {
+    ok: true,
+    state: {
+      ...state,
+      isGuest: true,
+      activeMemberId: null,
+    },
+  };
+}
+
+export function parseSkillTags(input) {
+  const rawList = Array.isArray(input)
+    ? input
+    : typeof input === "string"
+    ? input.split(",")
+    : [];
+  const seen = new Set();
+  const clean = [];
+  for (const item of rawList) {
+    const trimmed = String(item || "").trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push(trimmed);
+  }
+  return clean;
+}
+
+function buildInitials(name) {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "ST";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function validateAvatarUrl(rawUrl) {
+  const trimmed = typeof rawUrl === "string" ? rawUrl.trim() : "";
+  if (!trimmed) return { ok: true, value: "" };
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith("https://") ||
+    lower.startsWith("http://") ||
+    lower.startsWith("data:image/")
+  ) {
+    return { ok: true, value: trimmed };
+  }
+  return {
+    ok: false,
+    error: "Profile picture must be an http(s) image URL or uploaded image file.",
+  };
+}
+
+export function createStudentProfile(
+  state,
+  {
+    name,
+    rollNumber,
+    course,
+    semester,
+    avatarUrl = "",
+    skillsToTeach = [],
+    skillsToLearn = [],
+    bio = "",
+  }
+) {
+  const cleanName = typeof name === "string" ? name.trim() : "";
+  if (cleanName.length < 2) {
+    return fail("INVALID_NAME", "Full name must be at least 2 characters.", state);
+  }
+
+  const cleanRoll = typeof rollNumber === "string" ? rollNumber.trim() : "";
+  if (cleanRoll.length < 2 || !/^[A-Za-z0-9\-_/]+$/.test(cleanRoll)) {
+    return fail(
+      "INVALID_ROLL_NUMBER",
+      "Enter a valid college roll number (letters, numbers, -, _, /).",
+      state
+    );
+  }
+
+  const duplicateRoll = state.members.find(
+    (m) => String(m.rollNumber || "").trim().toLowerCase() === cleanRoll.toLowerCase()
+  );
+  if (duplicateRoll) {
+    return fail(
+      "DUPLICATE_ROLL_NUMBER",
+      `Roll number "${cleanRoll}" is already registered to ${duplicateRoll.name}.`,
+      state
+    );
+  }
+
+  const cleanCourse = typeof course === "string" ? course.trim() : "";
+  if (cleanCourse.length < 2) {
+    return fail("INVALID_COURSE", "Course / branch is required.", state);
+  }
+
+  const cleanSemester = typeof semester === "string" ? semester.trim() : "";
+  if (!cleanSemester || !SEMESTERS.includes(cleanSemester)) {
+    return fail("INVALID_SEMESTER", "Please select your current semester.", state);
+  }
+
+  const teachTags = parseSkillTags(skillsToTeach);
+  if (teachTags.length === 0) {
+    return fail(
+      "NO_TEACH_SKILLS",
+      "Add at least one skill you can teach peers.",
+      state
+    );
+  }
+
+  const learnTags = parseSkillTags(skillsToLearn);
+  const avatarCheck = validateAvatarUrl(avatarUrl);
+  if (!avatarCheck.ok) {
+    return fail("INVALID_AVATAR", avatarCheck.error, state);
+  }
+
+  const nextMemberNum = Math.max(
+    state.counters?.member || 0,
+    state.members.length
+  ) + 1;
+  const newId = `m-student-${nextMemberNum}`;
+  const cleanBio = typeof bio === "string" ? bio.trim() : "";
+
+  const newStudent = {
+    id: newId,
+    name: cleanName,
+    rollNumber: cleanRoll,
+    course: cleanCourse,
+    semester: cleanSemester,
+    role: `${cleanCourse} · ${cleanSemester}`,
+    initials: buildInitials(cleanName),
+    avatarUrl: avatarCheck.value,
+    skillsToTeach: teachTags,
+    skillsToLearn: learnTags,
+    startingCredits: STARTING_CREDITS,
+    bio:
+      cleanBio ||
+      `${cleanCourse} (${cleanSemester}) student exchanging peer skills on SkillSwap.`,
+  };
+
+  const nextState = {
+    ...state,
+    isGuest: false,
+    activeMemberId: newId,
+    counters: {
+      ...state.counters,
+      member: nextMemberNum,
+    },
+    members: [...state.members, newStudent],
+  };
+
+  return {
+    ok: true,
+    state: nextState,
+    student: newStudent,
+    message: `Student profile created for ${cleanName} (${cleanRoll}) with ${STARTING_CREDITS} starting credits.`,
+  };
+}
+
+export function updateStudentProfile(
+  state,
+  {
+    memberId,
+    name,
+    rollNumber,
+    course,
+    semester,
+    avatarUrl = "",
+    skillsToTeach = [],
+    skillsToLearn = [],
+    bio = "",
+  }
+) {
+  const existing = getMemberById(state, memberId);
+  if (!existing) {
+    return fail("INVALID_MEMBER", "Student profile not found.", state);
+  }
+
+  const cleanName = typeof name === "string" ? name.trim() : "";
+  if (cleanName.length < 2) {
+    return fail("INVALID_NAME", "Full name must be at least 2 characters.", state);
+  }
+
+  const cleanRoll = typeof rollNumber === "string" ? rollNumber.trim() : "";
+  if (cleanRoll.length < 2 || !/^[A-Za-z0-9\-_/]+$/.test(cleanRoll)) {
+    return fail(
+      "INVALID_ROLL_NUMBER",
+      "Enter a valid college roll number (letters, numbers, -, _, /).",
+      state
+    );
+  }
+
+  const duplicateRoll = state.members.find(
+    (m) =>
+      m.id !== memberId &&
+      String(m.rollNumber || "").trim().toLowerCase() === cleanRoll.toLowerCase()
+  );
+  if (duplicateRoll) {
+    return fail(
+      "DUPLICATE_ROLL_NUMBER",
+      `Roll number "${cleanRoll}" already belongs to ${duplicateRoll.name}.`,
+      state
+    );
+  }
+
+  const cleanCourse = typeof course === "string" ? course.trim() : "";
+  if (cleanCourse.length < 2) {
+    return fail("INVALID_COURSE", "Course / branch is required.", state);
+  }
+
+  const cleanSemester = typeof semester === "string" ? semester.trim() : "";
+  if (!cleanSemester || !SEMESTERS.includes(cleanSemester)) {
+    return fail("INVALID_SEMESTER", "Please select a valid semester.", state);
+  }
+
+  const teachTags = parseSkillTags(skillsToTeach);
+  if (teachTags.length === 0) {
+    return fail(
+      "NO_TEACH_SKILLS",
+      "Keep at least one skill you can teach.",
+      state
+    );
+  }
+
+  const learnTags = parseSkillTags(skillsToLearn);
+  const avatarCheck = validateAvatarUrl(avatarUrl);
+  if (!avatarCheck.ok) {
+    return fail("INVALID_AVATAR", avatarCheck.error, state);
+  }
+
+  const cleanBio = typeof bio === "string" ? bio.trim() : "";
+  const updatedStudent = {
+    ...existing,
+    name: cleanName,
+    rollNumber: cleanRoll,
+    course: cleanCourse,
+    semester: cleanSemester,
+    role: `${cleanCourse} · ${cleanSemester}`,
+    initials: buildInitials(cleanName),
+    avatarUrl: avatarCheck.value,
+    skillsToTeach: teachTags,
+    skillsToLearn: learnTags,
+    bio: cleanBio || existing.bio,
+  };
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      members: state.members.map((m) => (m.id === memberId ? updatedStudent : m)),
+    },
+    student: updatedStudent,
+    message: `Updated student profile for ${cleanName} (${cleanRoll}).`,
+  };
+}
+
+export function getStudentDashboardStats(state, memberId) {
+  const wallet = getMemberWalletSummary(state, memberId);
+  const learnerBookings = state.bookings.filter((b) => b.learnerId === memberId);
+  const mentorBookings = state.bookings.filter((b) => b.mentorId === memberId);
+  const mentorOffers = state.offers.filter((o) => o.mentorId === memberId);
+
+  const completedAsLearner = learnerBookings.filter(
+    (b) => b.status === "Completed"
+  ).length;
+  const completedAsMentor = mentorBookings.filter(
+    (b) => b.status === "Completed"
+  ).length;
+  const upcomingAsLearner = learnerBookings.filter(
+    (b) => b.status === "Booked"
+  ).length;
+  const upcomingAsMentor = mentorBookings.filter(
+    (b) => b.status === "Booked"
+  ).length;
+
+  const allRatings = mentorOffers.flatMap((o) =>
+    Array.isArray(o.ratings) ? o.ratings : []
+  );
+  const averageRating =
+    allRatings.length > 0
+      ? Math.round(
+          (allRatings.reduce((sum, r) => sum + r, 0) / allRatings.length) * 10
+        ) / 10
+      : null;
+
+  return {
+    wallet,
+    completedAsLearner,
+    completedAsMentor,
+    totalCompleted: completedAsLearner + completedAsMentor,
+    upcomingAsLearner,
+    upcomingAsMentor,
+    totalUpcoming: upcomingAsLearner + upcomingAsMentor,
+    offerCount: mentorOffers.length,
+    averageRating,
+    ratingCount: allRatings.length,
   };
 }
 
@@ -814,8 +1127,52 @@ function isValidStateShape(candidate) {
     Array.isArray(candidate.bookings) &&
     Array.isArray(candidate.transactions) &&
     candidate.counters &&
-    typeof candidate.activeMemberId === "string"
+    (typeof candidate.activeMemberId === "string" ||
+      candidate.activeMemberId === null)
   );
+}
+
+function normalizeState(candidate) {
+  const normalizedMembers = candidate.members.map((m, idx) => {
+    const seed = SEED_PROFILE_DEFAULTS[m.id] || {};
+    return {
+      ...m,
+      rollNumber: m.rollNumber || seed.rollNumber || `STU-${100 + idx}`,
+      course: m.course || seed.course || "Undergraduate Studies",
+      semester: m.semester || seed.semester || "Semester 5",
+      avatarUrl: typeof m.avatarUrl === "string" ? m.avatarUrl : "",
+      skillsToTeach: Array.isArray(m.skillsToTeach)
+        ? m.skillsToTeach
+        : seed.skillsToTeach || [],
+      skillsToLearn: Array.isArray(m.skillsToLearn)
+        ? m.skillsToLearn
+        : seed.skillsToLearn || [],
+      initials: m.initials || buildInitials(m.name),
+      startingCredits: m.startingCredits ?? STARTING_CREDITS,
+    };
+  });
+
+  const hasValidActive = normalizedMembers.some(
+    (m) => m.id === candidate.activeMemberId
+  );
+  const isGuest =
+    typeof candidate.isGuest === "boolean"
+      ? candidate.isGuest || !hasValidActive
+      : !hasValidActive;
+
+  return {
+    ...candidate,
+    isGuest,
+    activeMemberId: isGuest ? null : candidate.activeMemberId,
+    counters: {
+      ...candidate.counters,
+      member: Math.max(
+        candidate.counters?.member || 0,
+        normalizedMembers.length
+      ),
+    },
+    members: normalizedMembers,
+  };
 }
 
 export function loadState(storage = globalThis.localStorage, nowMs = Date.now()) {
@@ -835,10 +1192,7 @@ export function loadState(storage = globalThis.localStorage, nowMs = Date.now())
       storage.setItem(STORAGE_KEY, JSON.stringify(fresh));
       return fresh;
     }
-    if (!parsed.members.some((m) => m.id === parsed.activeMemberId)) {
-      return { ...parsed, activeMemberId: parsed.members[0].id };
-    }
-    return parsed;
+    return normalizeState(parsed);
   } catch {
     const fresh = createInitialState(nowMs);
     try {

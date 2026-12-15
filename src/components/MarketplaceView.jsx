@@ -18,6 +18,7 @@ import {
   isOfferFullyBooked,
 } from "../engine/skillSwapEngine.js";
 import BookingModal from "./BookingModal.jsx";
+import MemberAvatar from "./MemberAvatar.jsx";
 
 export default function MarketplaceView({
   state,
@@ -43,8 +44,9 @@ export default function MarketplaceView({
   );
 
   const recommendedOffers = useMemo(
-    () => getRecommendedOffers(state, activeMember.id, nowMs),
-    [state, activeMember.id, nowMs]
+    () =>
+      activeMember ? getRecommendedOffers(state, activeMember.id, nowMs) : [],
+    [state, activeMember, nowMs]
   );
 
   const selectedOffer = selectedOfferId
@@ -93,7 +95,7 @@ export default function MarketplaceView({
             }}
           >
             <Sparkles size={14} />
-            Recommended for {activeMember.name} (based on your booked categories)
+            Recommended for {activeMember?.name} (based on your profile &amp; bookings)
           </div>
           <div className="recommended-list">
             {recommendedOffers.map((offer) => {
@@ -239,7 +241,9 @@ export default function MarketplaceView({
             const mentor = getMemberById(state, offer.mentorId);
             const openSlots = getOpenSlots(offer, nowMs);
             const fullyBooked = isOfferFullyBooked(offer, nowMs);
-            const isOwnOffer = offer.mentorId === activeMember.id;
+            const isOwnOffer = activeMember
+              ? offer.mentorId === activeMember.id
+              : false;
             const { average, count } = computeOfferRating(offer);
 
             return (
@@ -323,7 +327,7 @@ export default function MarketplaceView({
 
                   <div className="offer-mentor-row">
                     <div className="offer-mentor-info">
-                      <div className="avatar avatar-sm">{mentor?.initials}</div>
+                      <MemberAvatar member={mentor} size="sm" />
                       <div style={{ minWidth: 0 }}>
                         <div className="offer-mentor-name">{mentor?.name}</div>
                         <div
@@ -381,6 +385,11 @@ export default function MarketplaceView({
           nowMs={nowMs}
           onClose={() => setSelectedOfferId(null)}
           onConfirmBooking={onBookSlot}
+          onSelectStudent={(memberId) => onNavigate("select-student", memberId)}
+          onGoToOnboarding={() => {
+            setSelectedOfferId(null);
+            onNavigate("onboarding");
+          }}
           onGoToSessions={() => {
             setSelectedOfferId(null);
             onNavigate("sessions");

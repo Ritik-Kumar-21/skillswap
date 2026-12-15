@@ -14,11 +14,15 @@ import {
   previewCancellationRefund,
 } from "../engine/skillSwapEngine.js";
 import { formatRelativeTime, formatSlotRange } from "../utils/formatters.js";
+import StudentAccessRequired from "./StudentAccessRequired.jsx";
 
 export default function MySessionsView({
   state,
   activeMember,
+  isGuest,
   nowMs,
+  onSelectStudent,
+  onGoToOnboarding,
   onCancelBooking,
   onRateBooking,
   onNavigate,
@@ -29,11 +33,11 @@ export default function MySessionsView({
 
   useEffect(() => {
     setConfirmCancelId(null);
-  }, [activeMember.id]);
+  }, [activeMember?.id, isGuest]);
 
   const allBookings = useMemo(
-    () => getLearnerBookings(state, activeMember.id),
-    [state, activeMember.id]
+    () => (activeMember ? getLearnerBookings(state, activeMember.id) : []),
+    [state, activeMember]
   );
 
   const counts = useMemo(() => {
@@ -48,6 +52,29 @@ export default function MySessionsView({
     if (statusFilter === "All") return allBookings;
     return allBookings.filter((b) => b.status === statusFilter);
   }, [allBookings, statusFilter]);
+
+  if (isGuest || !activeMember) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+        <div className="section-header">
+          <div>
+            <h1 className="section-title">My Sessions</h1>
+            <p className="section-subtitle">
+              Track your booked, completed, and cancelled peer sessions.
+            </p>
+          </div>
+        </div>
+        <StudentAccessRequired
+          state={state}
+          title="Select a Student Profile to Manage Sessions"
+          description="Session bookings, 2-hour policy cancellations, and completed ratings belong to your student profile. Choose an existing profile below or create yours."
+          onSelectStudent={onSelectStudent}
+          onGoToOnboarding={onGoToOnboarding}
+          onNavigateMarketplace={() => onNavigate("marketplace")}
+        />
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
