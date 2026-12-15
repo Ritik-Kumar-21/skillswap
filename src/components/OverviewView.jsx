@@ -72,17 +72,10 @@ export default function OverviewView({
       <section className="hero-card">
         <div>
           <div className="hero-eyebrow">
-            {displayRoll ? (
-              <span className="roll-highlight mono">
-                <GraduationCap size={14} />
-                ROLL NO: {displayRoll}
-              </span>
-            ) : (
-              <span className="roll-highlight">
-                <GraduationCap size={14} />
-                GUEST ACCESS · OPEN CAMPUS EXCHANGE
-              </span>
-            )}
+            <span className="roll-highlight mono">
+              <GraduationCap size={14} />
+              College Roll Number: {displayRoll}
+            </span>
             <span className="badge badge-success">
               <ShieldCheck size={12} />
               {integrity.valid ? "All Ledgers Reconciled" : "Ledger Check Alert"}

@@ -360,6 +360,11 @@ export default function App() {
                     <span className="mono">{activeMember.rollNumber}</span> ·{" "}
                     {wallet.balance} cr
                   </div>
+                  {displayRoll && (
+                    <div className="member-mini-meta mono" style={{ fontSize: "10.5px" }}>
+                      College Roll Number: {displayRoll}
+                    </div>
+                  )}
                 </div>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
@@ -387,6 +392,11 @@ export default function App() {
                 <div style={{ minWidth: 0 }}>
                   <div className="member-mini-name">Guest Mode</div>
                   <div className="member-mini-meta">Browse without sign-in</div>
+                  {displayRoll && (
+                    <div className="member-mini-meta mono" style={{ fontSize: "10.5px" }}>
+                      College Roll Number: {displayRoll}
+                    </div>
+                  )}
                 </div>
               </div>
               <button
@@ -426,7 +436,7 @@ export default function App() {
             </button>
             <h2 className="topbar-title">{currentNavLabel}</h2>
             <span className="roll-pill mono">
-              {displayRoll ? `Roll: ${displayRoll}` : "Guest Access"}
+              {displayRoll ? `College Roll Number: ${displayRoll}` : "Guest Access"}
             </span>
           </div>
 

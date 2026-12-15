@@ -104,6 +104,7 @@ export default function ProfileView({
   };
 
   if (isGuest || !activeMember) {
+    const roll = String(INSTITUTION_ROLL_NUMBER || "").trim();
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
         <div className="section-header">
@@ -114,6 +115,12 @@ export default function ProfileView({
               access your personalized dashboard.
             </p>
           </div>
+          {roll && (
+            <span className="roll-highlight mono">
+              <GraduationCap size={13} />
+              College Roll Number: {roll}
+            </span>
+          )}
         </div>
         <StudentAccessRequired
           state={state}
@@ -371,11 +378,11 @@ export default function ProfileView({
                   </h2>
                   <span className="roll-highlight mono">
                     <GraduationCap size={13} />
-                    ROLL NO: {activeMember.rollNumber}
+                    College Roll Number: {globalRoll || activeMember.rollNumber}
                   </span>
                   {globalRoll && globalRoll !== activeMember.rollNumber && (
                     <span className="badge badge-neutral mono">
-                      Portal ID: {globalRoll}
+                      Profile Roll: {activeMember.rollNumber}
                     </span>
                   )}
                 </div>

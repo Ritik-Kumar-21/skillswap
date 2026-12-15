@@ -1,9 +1,8 @@
 // Central Roll Number Configuration:
-// Set your actual college roll number below (or via VITE_ROLL_NUMBER) to display it
-// on the landing page and student profile header across all sessions.
+// Actual college roll number displayed on the landing page, student profile, and student info sections.
 export const INSTITUTION_ROLL_NUMBER =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_ROLL_NUMBER) ||
-  "";
+  "2601030001";
 
 export function resolveDisplayRollNumber(activeStudent, isGuest) {
   const configured = String(INSTITUTION_ROLL_NUMBER || "").trim();
